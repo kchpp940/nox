@@ -617,6 +617,7 @@ def test_bin_windows_mingw(
     assert str(dir_.joinpath("bin")) == venv.bin
 
 
+@pytest.mark.needs_real_venv
 def test_create(
     monkeypatch: pytest.MonkeyPatch,
     make_one: Callable[..., tuple[VirtualEnv, Path]],
@@ -658,6 +659,7 @@ def test_create(
     assert dir_.joinpath("test.txt").exists()
 
 
+@pytest.mark.needs_real_venv
 def test_create_reuse_environment(
     make_one: Callable[..., tuple[VirtualEnv | ProcessEnv, Path]],
 ) -> None:
@@ -669,6 +671,7 @@ def test_create_reuse_environment(
     assert reused
 
 
+@pytest.mark.needs_real_venv
 def test_create_reuse_environment_with_different_interpreter(
     make_one: Callable[..., tuple[VirtualEnv | ProcessEnv, Path]],
     monkeypatch: pytest.MonkeyPatch,
@@ -691,6 +694,7 @@ def test_create_reuse_environment_with_different_interpreter(
     assert not location.joinpath("marker").exists()
 
 
+@pytest.mark.needs_real_venv
 @pytest.mark.skipif(IS_WINDOWS, reason="Uses POSIX symlinks.")
 @pytest.mark.parametrize(
     "venv_backend",
@@ -741,6 +745,7 @@ def test_create_reuse_stale_venv_environment(
     assert not reused
 
 
+@pytest.mark.needs_real_venv
 def test_not_stale_virtualenv_environment(
     make_one: Callable[
         ..., tuple[nox.virtualenv.VirtualEnv | nox.virtualenv.ProcessEnv, Path]
@@ -839,6 +844,7 @@ def test_micromamba_channel_environment(
     assert "--channel=conda-forge" not in args
 
 
+@pytest.mark.needs_real_venv
 @pytest.mark.parametrize(
     ("frm", "to", "result"),
     [
@@ -1169,6 +1175,7 @@ def test_uv_install(requested_python: str, expected_result: bool) -> None:
     assert nox.virtualenv.uv_install_python(requested_python) == expected_result
 
 
+@pytest.mark.needs_real_venv
 def test_create_reuse_venv_environment(
     make_one: Callable[..., tuple[VirtualEnv | ProcessEnv, Path]],
     monkeypatch: pytest.MonkeyPatch,
@@ -1192,6 +1199,7 @@ def test_create_reuse_venv_environment(
     assert reused
 
 
+@pytest.mark.needs_real_venv
 @pytest.mark.skipif(IS_WINDOWS, reason="Avoid 'No pyvenv.cfg file' error on Windows.")
 def test_create_reuse_oldstyle_virtualenv_environment(
     make_one: Callable[..., tuple[VirtualEnv | ProcessEnv, Path]],
@@ -1212,6 +1220,7 @@ def test_create_reuse_oldstyle_virtualenv_environment(
     assert reused
 
 
+@pytest.mark.needs_real_venv
 @pytest.mark.skipif(IS_WINDOWS, reason="Avoid 'No pyvenv.cfg file' error on Windows.")
 def test_inner_functions_reusing_venv(
     make_one: Callable[..., tuple[VirtualEnv, Path]],
@@ -1247,6 +1256,7 @@ def test_inner_functions_reusing_venv(
     assert not reused_interpreter
 
 
+@pytest.mark.needs_real_venv
 @pytest.mark.skipif(
     version.parse(VIRTUALENV_VERSION) >= version.parse("20.22.0"),
     reason="Python 2.7 unsupported for virtualenv>=20.22.0",
@@ -1266,6 +1276,7 @@ def test_create_reuse_python2_environment(
     assert reused
 
 
+@pytest.mark.needs_real_venv
 def test_create_venv_backend(
     make_one: Callable[..., tuple[VirtualEnv, Path]],
 ) -> None:
@@ -1273,6 +1284,7 @@ def test_create_venv_backend(
     venv.create()
 
 
+@pytest.mark.needs_real_venv
 @pytest.mark.skipif(IS_WINDOWS, reason="Not testing multiple interpreters on Windows.")
 def test_create_interpreter(
     make_one: Callable[..., tuple[VirtualEnv, Path]],

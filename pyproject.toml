@@ -127,6 +127,7 @@ testpaths = [ "tests" ]
 pythonpath = [ ".github/" ]
 markers = [
   "conda: test requires conda",
+  "needs_real_venv: test creates real virtual environments (slow, platform-dependent)",
 ]
 
 [tool.coverage]
