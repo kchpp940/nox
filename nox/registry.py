@@ -62,6 +62,7 @@ def session_decorator(
     default: bool = ...,
     requires: Sequence[str] | None = ...,
     download_python: Literal["auto", "never", "always"] | None = None,
+    diagnosis_checks: Sequence[str] | None = None,
 ) -> Callable[[RawFunc | Func], Func]: ...
 
 
@@ -79,6 +80,7 @@ def session_decorator(
     default: bool = True,
     requires: Sequence[str] | None = None,
     download_python: Literal["auto", "never", "always"] | None = None,
+    diagnosis_checks: Sequence[str] | None = None,
 ) -> Func | Callable[[RawFunc | Func], Func]:
     """Designate the decorated function as a session."""
     # If `func` is provided, then this is the decorator call with the function
@@ -101,6 +103,7 @@ def session_decorator(
             default=default,
             requires=requires,
             download_python=download_python,
+            diagnosis_checks=diagnosis_checks,
         )
 
     if isinstance(func, Func):
@@ -129,6 +132,7 @@ def session_decorator(
         default=default,
         requires=requires,
         download_python=download_python,
+        diagnosis_checks=diagnosis_checks,
     )
     reg_name = name or func.__name__
     if reg_name in _REGISTRY:

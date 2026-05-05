@@ -80,6 +80,7 @@ class Func(FunctionDecorator):
         default: bool = True,
         requires: Sequence[str] | None = None,
         download_python: Literal["auto", "never", "always"] | None = None,
+        diagnosis_checks: Sequence[str] | None = None,
     ) -> None:
         self.func = func
         self.python = python
@@ -92,6 +93,9 @@ class Func(FunctionDecorator):
         self.default = default
         self.requires = list(requires or [])
         self.download_python = download_python
+        self.diagnosis_checks = (
+            list(diagnosis_checks) if diagnosis_checks is not None else None
+        )
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}(name={self.name!r})"
@@ -114,6 +118,7 @@ class Func(FunctionDecorator):
             default=self.default,
             requires=self._requires,
             download_python=self.download_python,
+            diagnosis_checks=self.diagnosis_checks,
         )
 
     @property
@@ -170,6 +175,7 @@ class Call(Func):
             default=func.default,
             requires=func.requires,
             download_python=func.download_python,
+            diagnosis_checks=func.diagnosis_checks,
         )
         self.call_spec = call_spec
         self.session_signature = session_signature

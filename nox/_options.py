@@ -679,6 +679,71 @@ options.add_options(
         hidden=True,
         finalizer_func=_color_finalizer,
     ),
+    *_option_set.make_flag_pair(
+        "diagnosis",
+        ("--diagnosis", "-D"),
+        ("--no-diagnosis",),
+        group=options.groups["execution"],
+        default=lambda: os.environ.get("NOX_DIAGNOSIS", "").lower() in {"1", "true", "yes"},
+        help="Enable environment diagnosis checks before running sessions.",
+    ),
+    _option_set.Option(
+        "diagnosis_checks",
+        "--diagnosis-checks",
+        group=options.groups["execution"],
+        noxfile=True,
+        nargs="*",
+        default=default_env_var_list_factory("NOX_DIAGNOSIS_CHECKS"),
+        help=(
+            "Specify which diagnosis checks to run. "
+            "Available checks: interpreter, virtualenv, dependency_lock, "
+            "external_command, environment_variable, cache_directory, configuration. "
+            "Environment variable: NOX_DIAGNOSIS_CHECKS"
+        ),
+        choices=[
+            "interpreter",
+            "virtualenv",
+            "dependency_lock",
+            "external_command",
+            "environment_variable",
+            "cache_directory",
+            "configuration",
+        ],
+    ),
+    _option_set.Option(
+        "session_diagnosis_checks",
+        "--session-diagnosis-checks",
+        group=options.groups["execution"],
+        noxfile=True,
+        nargs="*",
+        default=default_env_var_list_factory("NOX_SESSION_DIAGNOSIS_CHECKS"),
+        help=(
+            "Specify which per-session diagnosis checks to run. "
+            "Environment variable: NOX_SESSION_DIAGNOSIS_CHECKS"
+        ),
+        choices=[
+            "interpreter",
+            "virtualenv",
+            "dependency_lock",
+            "external_command",
+            "environment_variable",
+            "cache_directory",
+            "configuration",
+        ],
+    ),
+    _option_set.Option(
+        "error_on_diagnosis_warning",
+        "--error-on-diagnosis-warning",
+        group=options.groups["execution"],
+        noxfile=True,
+        action="store_true",
+        default=lambda: os.environ.get("NOX_ERROR_ON_DIAGNOSIS_WARNING", "").lower()
+        in {"1", "true", "yes"},
+        help=(
+            "Treat diagnosis warnings as errors. "
+            "Environment variable: NOX_ERROR_ON_DIAGNOSIS_WARNING"
+        ),
+    ),
     # Stores the original working directory that Nox was invoked from,
     # since it could be different from the Noxfile's directory.
     _option_set.Option(
