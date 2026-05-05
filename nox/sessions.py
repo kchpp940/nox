@@ -65,11 +65,84 @@ if typing.TYPE_CHECKING:
     from nox.command import ExternalType
     from nox.manifest import Manifest
 
-__all__ = ["Result", "Session", "SessionRunner", "Status", "nox"]
+__all__ = ["Result", "Session", "SessionConfig", "SessionRunner", "Status", "nox"]
 
 
 def __dir__() -> list[str]:
     return __all__
+
+
+class SessionConfig:
+    __slots__ = (
+        "envdir",
+        "error_on_external_run",
+        "error_on_missing_interpreters",
+        "force_venv_backend",
+        "default_venv_backend",
+        "install_only",
+        "no_install",
+        "non_interactive",
+        "posargs",
+        "reuse_venv",
+        "verbose",
+        "download_python",
+        "invoked_from",
+        "noxfile",
+    )
+
+    def __init__(
+        self,
+        *,
+        envdir: str,
+        error_on_external_run: bool = False,
+        error_on_missing_interpreters: bool = False,
+        force_venv_backend: str | None = None,
+        default_venv_backend: str | None = None,
+        install_only: bool = False,
+        no_install: bool = False,
+        non_interactive: bool = False,
+        posargs: list[str] | None = None,
+        reuse_venv: str | None = None,
+        verbose: bool = False,
+        download_python: str | None = None,
+        invoked_from: str,
+        noxfile: str,
+    ) -> None:
+        self.envdir = envdir
+        self.error_on_external_run = error_on_external_run
+        self.error_on_missing_interpreters = error_on_missing_interpreters
+        self.force_venv_backend = force_venv_backend
+        self.default_venv_backend = default_venv_backend
+        self.install_only = install_only
+        self.no_install = no_install
+        self.non_interactive = non_interactive
+        self.posargs = posargs[:] if posargs else []
+        self.reuse_venv = reuse_venv
+        self.verbose = verbose
+        self.download_python = download_python
+        self.invoked_from = invoked_from
+        self.noxfile = noxfile
+
+    @classmethod
+    def from_namespace(cls, args: argparse.Namespace) -> SessionConfig:
+        return cls(
+            envdir=os.fspath(getattr(args, "envdir", None) or ".nox"),
+            error_on_external_run=getattr(args, "error_on_external_run", False),
+            error_on_missing_interpreters=getattr(
+                args, "error_on_missing_interpreters", False
+            ),
+            force_venv_backend=getattr(args, "force_venv_backend", None),
+            default_venv_backend=getattr(args, "default_venv_backend", None),
+            install_only=getattr(args, "install_only", False),
+            no_install=getattr(args, "no_install", False),
+            non_interactive=getattr(args, "non_interactive", False),
+            posargs=getattr(args, "posargs", []),
+            reuse_venv=getattr(args, "reuse_venv", None),
+            verbose=getattr(args, "verbose", False),
+            download_python=getattr(args, "download_python", None),
+            invoked_from=getattr(args, "invoked_from", None) or os.getcwd(),
+            noxfile=os.fspath(getattr(args, "noxfile", None) or "noxfile.py"),
+        )
 
 
 @contextlib.contextmanager
@@ -514,7 +587,7 @@ class Session:
             msg = "First argument to `session.run` is a list. Did you mean to use `session.run(*args)`?"
             raise ValueError(msg)
 
-        if self._runner.global_config.install_only:
+        if self._runner._should_skip_run():
             logger.info(f"Skipping {args[0]} run, as --install-only is set.")
             return None
 
@@ -590,11 +663,7 @@ class Session:
             Default: ``0.2``
         :type terminate_timeout: float or None
         """
-        if (
-            self._runner.global_config.no_install
-            and self._runner.venv is not None
-            and self._runner.venv._reused
-        ):
+        if self._runner._should_skip_install():
             return None
 
         if not args:
@@ -683,8 +752,8 @@ class Session:
         env = self.virtualenv._get_env(env or {}, include_outer_env=include_outer_env)
 
         # If --error-on-external-run is specified, error on external programs.
-        if self._runner.global_config.error_on_external_run and external is None:
-            external = "error"
+        if external is None:
+            external = self._runner._effective_error_on_external_run()
 
         # Allow all external programs when running outside a sandbox.
         if (
@@ -777,9 +846,7 @@ class Session:
             msg = "At least one argument required to install()."
             raise ValueError(msg)
 
-        if self._runner.global_config.no_install and (
-            isinstance(venv, PassthroughEnv) or venv._reused
-        ):
+        if self._runner._should_skip_install():
             return
 
         # Escape args that should be (conda-specific; pip install does not need this)
@@ -787,7 +854,7 @@ class Session:
             args = _dblquote_pkg_install_args(args)
 
         if silent is None:
-            silent = not self._runner.global_config.verbose
+            silent = not self._runner._effective_verbose
 
         extraopts: list[str] = []
         if auto_offline and venv.is_offline():
@@ -879,9 +946,11 @@ class Session:
         ):  # pragma: no cover
             msg = f"A session without a virtualenv (got {venv!r}) can not install dependencies."
             raise TypeError(msg)
+
+        if self._runner._should_skip_install():
+            return
+
         if isinstance(venv, PassthroughEnv):
-            if self._runner.global_config.no_install:
-                return
             msg = (
                 f"Session {self.name} does not have a virtual environment, so use of"
                 " session.install() is no longer allowed since it would modify the"
@@ -893,11 +962,8 @@ class Session:
             msg = "At least one argument required to install()."
             raise ValueError(msg)
 
-        if self._runner.global_config.no_install and venv._reused:
-            return
-
         if silent is None:
-            silent = not self._runner.global_config.verbose
+            silent = not self._runner._effective_verbose
 
         if isinstance(venv, VirtualEnv) and venv.venv_backend == "uv":
             cmd = ["uv", "pip", "install"]
@@ -991,6 +1057,7 @@ class SessionRunner:
         self.signatures = signatures
         self.func = func
         self.global_config = global_config
+        self._config = SessionConfig.from_namespace(global_config)
         self.manifest = manifest
         self.venv: ProcessEnv | None = None
         self.posargs: list[str] = global_config.posargs[:]
@@ -999,6 +1066,48 @@ class SessionRunner:
 
         if getattr(func, "parametrize", None):
             self.multi = True
+
+    def _should_skip_install(self) -> bool:
+        if self.venv is None:
+            return False
+        if isinstance(self.venv, PassthroughEnv):
+            return self.global_config.no_install
+        return self.global_config.no_install and self.venv._reused
+
+    def _should_skip_run(self) -> bool:
+        return self.global_config.install_only
+
+    def _effective_error_on_external_run(self) -> ExternalType:
+        if self.global_config.error_on_external_run:
+            return "error"
+        return False
+
+    @property
+    def _effective_verbose(self) -> bool:
+        return self.global_config.verbose
+
+    @property
+    def _effective_venv_backend(self) -> str | None:
+        return (
+            self.global_config.force_venv_backend
+            or self.func.venv_backend
+            or self.global_config.default_venv_backend
+        )
+
+    @property
+    def _effective_venv_backends(self) -> list[str]:
+        return (
+            self.global_config.force_venv_backend
+            or self.func.venv_backend
+            or self.global_config.default_venv_backend
+            or "virtualenv"
+        ).split("|")
+
+    @property
+    def _effective_download_python(self) -> str:
+        return (
+            self.global_config.download_python or self.func.download_python or "auto"
+        )
 
     def __repr__(self) -> str:
         return (
@@ -1076,20 +1185,9 @@ class SessionRunner:
     def _create_venv(self) -> None:
         reuse_existing = self.reuse_existing_venv()
 
-        backends = (
-            self.global_config.force_venv_backend
-            or self.func.venv_backend
-            or self.global_config.default_venv_backend
-            or "virtualenv"
-        ).split("|")
-
-        download_python = (
-            self.global_config.download_python or self.func.download_python or "auto"
-        )
-
         self.venv = get_virtualenv(
-            *backends,
-            download_python=download_python,
+            *self._effective_venv_backends,
+            download_python=self._effective_download_python,
             envdir=self.envdir,
             reuse_existing=reuse_existing,
             interpreter=self.func.python,
@@ -1270,6 +1368,22 @@ class Result:
 
     def __bool__(self) -> bool:
         return self.status.value > 0
+
+    @property
+    def name(self) -> str:
+        return self.session.name
+
+    @property
+    def signatures(self) -> list[str]:
+        return self.session.signatures
+
+    @property
+    def friendly_name(self) -> str:
+        return self.session.friendly_name
+
+    @property
+    def func(self):
+        return self.session.func
 
     @property
     def imperfect(self) -> str:
