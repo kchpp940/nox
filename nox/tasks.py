@@ -28,7 +28,6 @@ import nox
 from nox import _options, registry
 from nox._resolver import CycleError
 from nox._version import InvalidVersionSpecifier, VersionCheckFailed, check_nox_version
-from nox import diagnosis
 from nox.logger import logger
 from nox.manifest import WARN_PYTHONS_IGNORED, Manifest
 from nox.sessions import Result, Status, _duration_str
@@ -376,44 +375,6 @@ def honor_usage_request(manifest: Manifest, global_config: Namespace) -> Manifes
     return 0
 
 
-def run_project_diagnosis_task(
-    manifest: Manifest, global_config: Namespace
-) -> Manifest | int:
-    """Run project-level environment diagnosis.
-
-    This task runs before session execution to detect potential issues
-    with the project environment.
-
-    Args:
-        manifest (~.Manifest): The manifest of sessions to be run.
-        global_config (~nox.main.GlobalConfig): The global configuration.
-
-    Returns:
-        Union[~.Manifest, int]: The manifest (to be passed to the next task),
-            or an exit code if diagnosis errors should stop execution.
-    """
-    diagnostic = diagnosis.run_project_diagnosis(global_config)
-
-    setattr(global_config, "_project_diagnostic", diagnostic)
-
-    if diagnostic.has_errors():
-        logger.error(
-            "Project diagnosis found errors. Use --no-diagnosis to skip checks."
-        )
-        return 2
-
-    if diagnostic.has_warnings() and getattr(
-        global_config, "error_on_diagnosis_warning", False
-    ):
-        logger.error(
-            "Diagnosis warnings are being treated as errors. "
-            "Use --no-error-on-diagnosis-warning to disable."
-        )
-        return 2
-
-    return manifest
-
-
 def run_manifest(manifest: Manifest, global_config: Namespace) -> list[Result]:
     """Run the full manifest of sessions.
 
@@ -427,7 +388,12 @@ def run_manifest(manifest: Manifest, global_config: Namespace) -> list[Result]:
     """
     results = []
 
+    # Iterate over each session in the manifest, and execute it.
+    #
+    # Note that it is possible for the manifest to be altered in any given
+    # iteration.
     for session in manifest:
+        # possibly raise warnings associated with this session
         if WARN_PYTHONS_IGNORED in session.func.should_warn:
             logger.warning(
                 f"Session {session.name} is set to run with venv_backend='none', "
@@ -435,59 +401,18 @@ def run_manifest(manifest: Manifest, global_config: Namespace) -> list[Result]:
                 f" python={session.func.should_warn[WARN_PYTHONS_IGNORED]} parametrization. "
             )
 
-        session_diagnostic = diagnosis.run_session_diagnosis(session, global_config)
-
-        if session_diagnostic.has_errors():
-            logger.error(
-                f"Session {session.friendly_name} diagnosis found errors."
-            )
-            from nox.sessions import Result, Status
-
-            result = Result(
-                session,
-                Status.FAILED,
-                reason="Session diagnosis failed with errors",
-                duration=0,
-            )
-            if session_diagnostic.results:
-                result.diagnosis = session_diagnostic.serialize()
-            results.append(result)
-            if global_config.stop_on_first_error:
-                return results
-            continue
-
-        if session_diagnostic.has_warnings() and getattr(
-            global_config, "error_on_diagnosis_warning", False
-        ):
-            logger.error(
-                f"Session {session.friendly_name} diagnosis warnings treated as errors."
-            )
-            from nox.sessions import Result, Status
-
-            result = Result(
-                session,
-                Status.FAILED,
-                reason="Session diagnosis warnings treated as errors",
-                duration=0,
-            )
-            if session_diagnostic.results:
-                result.diagnosis = session_diagnostic.serialize()
-            results.append(result)
-            if global_config.stop_on_first_error:
-                return results
-            continue
-
         result = session.execute()
         name = session.friendly_name
         status = result.imperfect
         result.log(f"Session {name} {status}.")
-        if session_diagnostic.results:
-            result.diagnosis = session_diagnostic.serialize()
         results.append(result)
 
+        # Sanity check: If we are supposed to stop on the first error case,
+        # then abort now.
         if not result and global_config.stop_on_first_error:
             return results
 
+    # The entire manifest has been processed; return the results.
     return results
 
 
@@ -543,25 +468,22 @@ def create_report(
         results (Sequence[~nox.sessions.Result]): The results passed
             to this function, unmodified.
     """
+    # Sanity check: If no JSON report was requested, this is a no-op.
     if global_config.report is None:
         return results
 
-    report_data: dict[str, Any] = {
-        "result": int(all(results)),
-        "sessions": [result.serialize() for result in results],
-    }
-
-    project_diagnostic = getattr(global_config, "_project_diagnostic", None)
-    if project_diagnostic is not None and (
-        project_diagnostic.results or getattr(global_config, "diagnosis", False)
-    ):
-        report_data["diagnosis"] = {
-            "project": project_diagnostic.serialize(),
-        }
-
+    # Write the JSON report.
     with open(global_config.report, "w", encoding="utf-8") as report_file:
-        json.dump(report_data, report_file, indent=2)
+        json.dump(
+            {
+                "result": int(all(results)),
+                "sessions": [result.serialize() for result in results],
+            },
+            report_file,
+            indent=2,
+        )
 
+    # Return back the results passed to this task.
     return results
 
 

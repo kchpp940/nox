@@ -62,7 +62,6 @@ def execute_workflow(args: Namespace) -> int:
             tasks.filter_manifest,
             tasks.honor_list_request,
             tasks.honor_usage_request,
-            tasks.run_project_diagnosis_task,
             tasks.run_manifest,
             tasks.print_summary,
             tasks.create_report,

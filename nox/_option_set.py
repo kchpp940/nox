@@ -60,15 +60,10 @@ av_bool = av.instance_of(bool)
 @attrs.define(slots=True, kw_only=True)
 class NoxOptions:
     default_venv_backend: None | str = attrs.field(validator=av_opt_str)
-    diagnosis: bool = attrs.field(default=False, validator=av_bool)
-    diagnosis_checks: None | Sequence[str] = attrs.field(
-        default=None, validator=av_opt_list_str
-    )
     download_python: None | Literal["auto", "never", "always"] = attrs.field(
         default=None, validator=av.optional(av.in_(["auto", "never", "always"]))
     )
     envdir: None | str | os.PathLike[str] = attrs.field(validator=av_opt_path)
-    error_on_diagnosis_warning: bool = attrs.field(default=False, validator=av_bool)
     error_on_external_run: bool = attrs.field(validator=av_bool)
     error_on_missing_interpreters: bool = attrs.field(validator=av_bool)
     force_venv_backend: None | str = attrs.field(validator=av_opt_str)
@@ -78,9 +73,6 @@ class NoxOptions:
     reuse_existing_virtualenvs: bool = attrs.field(validator=av_bool)
     reuse_venv: None | Literal["no", "yes", "never", "always"] = attrs.field(
         validator=av.optional(av.in_(["no", "yes", "never", "always"]))
-    )
-    session_diagnosis_checks: None | Sequence[str] = attrs.field(
-        default=None, validator=av_opt_list_str
     )
     sessions: None | Sequence[str] = attrs.field(validator=av_opt_list_str)
     stop_on_first_error: bool = attrs.field(validator=av_bool)

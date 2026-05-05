@@ -1267,7 +1267,6 @@ class Result:
         self.status = status
         self.reason = reason
         self.duration = duration
-        self.diagnosis: dict[str, Any] | None = None
 
     def __bool__(self) -> bool:
         return self.status.value > 0
@@ -1310,7 +1309,7 @@ class Result:
         Returns:
             dict: The serialized result.
         """
-        result: dict[str, Any] = {
+        return {
             "args": getattr(self.session.func, "call_spec", {}),
             "name": self.session.name,
             "result": self.status.name.lower(),
@@ -1318,6 +1317,3 @@ class Result:
             "signatures": self.session.signatures,
             "duration": self.duration,
         }
-        if self.diagnosis is not None:
-            result["diagnosis"] = self.diagnosis
-        return result

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from types import ModuleType
 
-from nox import diagnosis, project
+from nox import project
 from nox._cli import main
 from nox._options import noxfile_options as options
 from nox._parametrize import Param as param  # noqa: N813
@@ -28,7 +28,6 @@ needs_version: str | None = None
 
 __all__ = [
     "Session",
-    "diagnosis",
     "main",
     "needs_version",
     "options",
